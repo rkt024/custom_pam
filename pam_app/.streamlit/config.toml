@@ -1,0 +1,4 @@
+[server]
+headless = true
+address = "10.7.8.88"
+port = 8510
