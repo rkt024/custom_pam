@@ -6,8 +6,26 @@ from config import BASE_URL
 @st.cache_data(ttl=300)
 def fetch_registration_data_cached(token, user_id, role_id, office_id, pid):
     headers = {"Authorization": f"Bearer {token}"}
-    payload = {"pid": pid, "statusid": 1, "userid": user_id, "roleid": role_id, "officeid": office_id}
+    payload = {
+        "pid": pid,
+        "statusid": 1,
+        "userid": user_id,
+        "roleid": role_id,
+        "officeid": office_id
+    }
     
+    if pid == "8,15":
+        payload.update({
+            "dateFrom": "",
+            "dateTo": "",
+            "district": "",
+            "kitta": "",
+            "munVdc": "",
+            "phoneno": "",
+            "refNo": "",
+            "type": "bank_submitted"
+        })
+        
     res = api_call(f"{BASE_URL}/pam/app/allregprocess", json=payload, headers=headers)
     if not res or res.status_code != 200:
         return pd.DataFrame()

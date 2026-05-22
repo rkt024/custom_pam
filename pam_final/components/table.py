@@ -2,6 +2,7 @@ import streamlit as st
 import math
 from config import PROCESS_IDS, ROWS_PER_PAGE
 from services.data_service import fetch_registration_data_cached, fetch_detail_cached, do_transfer, do_return, do_verify
+from services.tracking_db_service import get_checked_refs, mark_as_checked
 
 def render_table(page_name):
     pid = PROCESS_IDS[page_name]
@@ -62,12 +63,15 @@ def render_table(page_name):
     start = (st.session_state["page_num"] - 1) * ROWS_PER_PAGE
     page_df = df.iloc[start:start+ROWS_PER_PAGE]
     
+    checked_refs = get_checked_refs() if is_rokka else set()
+    
     for _, row in page_df.iterrows():
         ref = str(row["reference_no"])
         cols = st.columns([1.5, 1.5, 1.5, 1.5, 1.5, 0.6, 0.8, 0.8, 0.8]) if is_rokka else st.columns([1.5, 1.5, 1.5, 1.5, 0.6, 0.8, 0.8])
         
         idx_offset = 5 if is_rokka else 4
-        cols[0].write(ref)
+        display_ref = f"✅ {ref}" if is_rokka and ref in checked_refs else ref
+        cols[0].write(display_ref)
         cols[1].write(row["username"])
         cols[2].write(row["date"])
         cols[3].write(row["process"])
@@ -78,6 +82,8 @@ def render_table(page_name):
         expanded = st.session_state.get("expanded_row") == ref
         if is_rokka:
             if cols[idx_offset].button("👁️ View" if not expanded else "Hide", key=f"view_{ref}", type="primary" if not expanded else "secondary", use_container_width=True):
+                if ref not in checked_refs:
+                    mark_as_checked(ref, st.session_state.get("username", "Unknown"))
                 if expanded: st.session_state["expanded_row"] = None
                 else: st.session_state["expanded_row"] = ref
                 st.session_state["return_mode_ref"] = None

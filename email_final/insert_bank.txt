@@ -1,0 +1,17 @@
+@echo off
+setlocal
+
+REM === Path to sqlite3.exe ===
+set SQLITE_EXE=sqlite3.exe
+
+REM === Database file ===
+set DB_FILE=app.db
+
+REM === Insert data into institutions table ===
+%SQLITE_EXE% %DB_FILE% ^
+"INSERT INTO institutions (name, email) VALUES ^
+('Nepal Investment Mega Bank', 'cad@nimb.com.np'),
+('Prime Commercial Bank', 'cad@pcbl.com.np');"
+
+echo Insert completed.
+pause

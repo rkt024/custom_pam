@@ -9,6 +9,7 @@ from pages.login import login_page
 from pages.dashboard import dashboard_page
 from pages.email import email_page
 from services.db_service import init_db
+from services.tracking_db_service import init_tracking_db
 
 # Initialize state early to check login status
 init_session_state()
@@ -40,6 +41,7 @@ st.markdown("""
 def main():
     # State is already initialized above
     init_db()
+    init_tracking_db()
 
     if not st.session_state["logged_in"]:
 

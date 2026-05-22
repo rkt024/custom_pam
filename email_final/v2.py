@@ -53,9 +53,17 @@ def init_db():
         institution_name TEXT NOT NULL,
         recipients TEXT NOT NULL,
         ref_no TEXT NOT NULL,
+        pam_ref TEXT,
         sent_at TEXT NOT NULL
     )
     """)
+
+    # Gracefully add the pam_ref column if the table already exists on disk
+    try:
+        cursor.execute("ALTER TABLE email_logs ADD COLUMN pam_ref TEXT")
+    except sqlite3.OperationalError as e:
+        if "duplicate column name" not in str(e).lower():
+            raise e
 
     conn.commit()
     return conn
@@ -90,25 +98,38 @@ def verify_auth_code(conn, user_name, auth_code):
         return False
     return auth_code == result[0]
 
-def log_email(conn, user_name, institution_name, recipients, ref_no):
+def log_email(conn, user_name, institution_name, recipients, ref_no, pam_ref):
     cursor = conn.cursor()
     cursor.execute("""
     INSERT INTO email_logs (
-        user_name, institution_name, recipients, ref_no, sent_at
-    ) VALUES (?, ?, ?, ?, ?)
+        user_name, institution_name, recipients, ref_no, pam_ref, sent_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
     """, (
-        user_name, institution_name, recipients, ref_no,
+        user_name, institution_name, recipients, ref_no, pam_ref,
         datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     ))
     conn.commit()
 
 def get_email_logs(conn):
     query = """
-    SELECT id, user_name, institution_name, recipients, ref_no, sent_at
+    SELECT id, user_name, institution_name, recipients, ref_no, pam_ref, sent_at
     FROM email_logs
     ORDER BY datetime(sent_at) DESC
     """
-    return pd.read_sql_query(query, conn)
+    df = pd.read_sql_query(query, conn)
+    if "pam_ref" in df.columns:
+        df["pam_ref"] = df["pam_ref"].fillna("")
+        
+    if not df.empty:
+        # Deduplicate non-empty ref_no logs, keeping only the first/latest log for each reference number
+        non_empty_mask = df["ref_no"].astype(str).str.strip() != ""
+        non_empty_df = df[non_empty_mask].drop_duplicates(subset=["ref_no"], keep="first")
+        empty_df = df[~non_empty_mask]
+        
+        # Combine back and preserve descending sort order
+        df = pd.concat([non_empty_df, empty_df]).sort_values(by="sent_at", ascending=False)
+        
+    return df
 
 # =========================================================
 # HELPER FUNCTIONS
@@ -203,7 +224,8 @@ def render_send_email_page(conn, selected_user, institution_names, institution_e
         uploaded_files = st.file_uploader("Upload Documents (.pdf, .docx)", type=["pdf", "docx"], accept_multiple_files=True)
         selected_institution = st.selectbox("Select Institution", institution_names)
         cc_emails = st.text_input("CC Emails (optional)", placeholder="manager@bank.com, auditor@firm.org")
-        ref_no = st.text_input("Reference Number", placeholder="RK1234567").upper()
+        ref_no = st.text_input("Reference Number", placeholder="RK1234567").upper().strip()
+        pam_ref = st.text_input("PAM Reference Number (optional)", placeholder="PAM1234567").upper().strip()
         submitted = st.form_submit_button("Send Email")
 
     if submitted:
@@ -238,19 +260,20 @@ def render_send_email_page(conn, selected_user, institution_names, institution_e
             "uploaded_files": saved_files,
             "selected_institution": selected_institution,
             "cc_list": cc_list,
-            "ref_no": ref_no
+            "ref_no": ref_no,
+            "pam_ref": pam_ref
         }
         st.session_state.show_auth_popup = True
         st.rerun()
 
     if st.session_state.show_auth_popup:
-        auth_popup(conn)
+        auth_popup()
 
     if st.session_state.sending_email:
         process_email_sending(conn, institution_email_map)
 
 @st.dialog("Authorization Required")
-def auth_popup(conn):
+def auth_popup():
     st.write("Enter authorization code to send email.")
     auth_code = st.text_input("Authorization Code", type="password")
     
@@ -266,9 +289,10 @@ def auth_popup(conn):
 
     if send_btn:
         selected_user = st.session_state.form_data["selected_user"]
-        if not verify_auth_code(conn, selected_user, auth_code):
-            st.error("Invalid authorization code.")
-            return
+        with sqlite3.connect(DB_NAME) as temp_conn:
+            if not verify_auth_code(temp_conn, selected_user, auth_code):
+                st.error("Invalid authorization code.")
+                return
 
         st.session_state.show_auth_popup = False
         st.session_state.sending_email = True
@@ -281,6 +305,7 @@ def process_email_sending(conn, institution_email_map):
     selected_institution = data["selected_institution"]
     cc_list = data["cc_list"]
     ref_no = data["ref_no"]
+    pam_ref = data.get("pam_ref", "")
     to_email = institution_email_map[selected_institution]
 
     with st.spinner("Sending email..."):
@@ -290,7 +315,7 @@ def process_email_sending(conn, institution_email_map):
             all_recipients = [to_email] + cc_list
             recipients_str = ", ".join(all_recipients)
             
-            log_email(conn, user_name=selected_user, institution_name=selected_institution, recipients=recipients_str, ref_no=ref_no)
+            log_email(conn, user_name=selected_user, institution_name=selected_institution, recipients=recipients_str, ref_no=ref_no, pam_ref=pam_ref)
 
             st.success("✅ Email sent successfully.")
             st.toast("Email delivered successfully.")
@@ -319,6 +344,7 @@ def apply_dashboard_filters(df):
     user_filter = st.sidebar.selectbox("User", ["All"] + user_list)
     
     ref_filter = st.sidebar.text_input("Reference Number", placeholder="RK1234567")
+    pam_ref_filter = st.sidebar.text_input("PAM Reference Number", placeholder="PAM1234567")
     date_range = st.sidebar.date_input("Date Range", [])
 
     filtered_df = df.copy()
@@ -329,6 +355,8 @@ def apply_dashboard_filters(df):
         filtered_df = filtered_df[filtered_df["user_name"] == user_filter]
     if ref_filter.strip():
         filtered_df = filtered_df[filtered_df["ref_no"].str.contains(ref_filter.strip(), case=False, na=False)]
+    if pam_ref_filter.strip() and "pam_ref" in filtered_df.columns:
+        filtered_df = filtered_df[filtered_df["pam_ref"].str.contains(pam_ref_filter.strip(), case=False, na=False)]
     if len(date_range) == 2:
         start_date, end_date = date_range
         filtered_df = filtered_df[(filtered_df["date"] >= start_date) & (filtered_df["date"] <= end_date)]
@@ -343,13 +371,13 @@ def render_dashboard_metrics(filtered_df):
 
     col1, col2, col3, col4 = st.columns(4)
     with col1:
-        st.metric("Total Emails", total_emails)
+        st.metric("Total Emails (Unique Ref)", total_emails)
     with col2:
         st.metric("Banks", total_banks)
     with col3:
         st.metric("Users", total_users)
     with col4:
-        st.metric("Latest Email", latest_email.strftime("%Y-%m-%d") if pd.notnull(latest_email) else "N/A")
+        st.metric("Latest Email", latest_email.strftime("%Y-%m-%d %H:%M:%S") if pd.notnull(latest_email) else "N/A")
 
 def render_dashboard_charts(filtered_df):
     st.subheader("📈 Emails by Bank")
@@ -366,9 +394,16 @@ def render_dashboard_table(filtered_df):
     st.subheader("📋 Email Logs")
     display_df = filtered_df.copy()
     display_df["sent_at"] = display_df["sent_at"].dt.strftime("%Y-%m-%d %H:%M:%S")
-    st.dataframe(display_df, use_container_width=True, hide_index=True)
+    
+    # Add descending Serial Number (S.No.)
+    display_df.insert(0, "S.No.", range(len(display_df), 0, -1))
+    
+    # Drop raw database id column to avoid confusion
+    display_df_show = display_df.drop(columns=["id"], errors="ignore")
+    
+    st.dataframe(display_df_show, use_container_width=True, hide_index=True)
 
-    csv = display_df.to_csv(index=False)
+    csv = display_df_show.to_csv(index=False)
     st.download_button(label="⬇ Download CSV", data=csv, file_name="email_logs.csv", mime="text/csv")
 
 def render_email_logs_dashboard(conn):
