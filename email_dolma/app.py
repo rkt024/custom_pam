@@ -304,10 +304,10 @@ def render_send_email_page(institution_names):
     if not st.session_state.sending_email and not st.session_state.show_auth_popup:
         with st.form(key=f"email_form_{st.session_state.form_version}"):
             files = st.file_uploader("📎 Upload Documents (.pdf, .docx)", type=ALLOWED_EXTENSIONS, accept_multiple_files=True, help="Max 10MB/file, 25MB total")
-            inst = st.selectbox("🏛️ Select Institution", institution_names, index=0, placeholder="Choose an institution...")
-            cc = st.text_input("📧 CC Emails (optional)", placeholder="manager@bank.com, auditor@firm.org")
+            inst = st.selectbox("🏛️ Select Institution", institution_names, index=None, placeholder="Choose an institution...")
+            cc = st.text_input("📧 CC Emails (optional)", placeholder="branch@bank.com, manager@bank.com")
             ref = st.text_input("🔖 Reference Number", placeholder="RK1234567").upper().strip()
-            pam = st.text_input("📋 PAM Reference Number (optional)", placeholder="PAM1234567").upper().strip()
+            pam = st.text_input("📋 PAM Reference Number (optional)", placeholder="Ref. number provided by bank").upper().strip()
             
             submitted = st.form_submit_button("🚀 Send Email", type="primary", use_container_width=True)
             
@@ -392,11 +392,11 @@ def main():
     with st.sidebar:
         st.title("📂 Navigation")
         st.info("📧 **Office Email**: chabahil@dolma.gov.np")
-        menu = st.radio("Go To", ["📤 Send Email", "📊 Logs"], index=0, horizontal=True)
+        menu = st.radio("Go To", ["📤 Send Email", "📊 Logs"], index=0, horizontal=False)
         st.divider()
         st.title("👤 User")
         users = get_users(conn)
-        if users: st.session_state.selected_user = st.selectbox("Select User", users, index=0)
+        if users: st.session_state.selected_user = st.selectbox("Select User", users, index=2)
         st.divider()
         st.caption(f"🔄 App v1.2.0 | Updated: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
         
