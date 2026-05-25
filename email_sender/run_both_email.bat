@@ -11,8 +11,8 @@ start cmd /k "streamlit run dolma_email.py --server.port 8506"
 echo.
 echo ==========================================
 echo   Both Email apps are running successfully!
-echo   Open: http://localhost:8505 for Gmail Email
-echo   Open: http://localhost:8506 for Dolma Email
+echo   Open: http://localhost:8502 for Gmail Email
+echo   Open: http://localhost:8503 for Dolma Email
 echo ==========================================
 
 pause
