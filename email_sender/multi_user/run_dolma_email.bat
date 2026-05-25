@@ -10,7 +10,7 @@ streamlit run dolma_email.py
 echo.
 echo ==========================================
 echo   Dolma Email app is running successfully!
-echo   Open: http://localhost:8503
+echo   Open: http://localhost:8502
 echo ==========================================
 
 pause
