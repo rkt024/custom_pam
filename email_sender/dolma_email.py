@@ -46,8 +46,10 @@ def init_db():
     cursor = conn.cursor()
     cursor.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, auth_code TEXT NOT NULL)")
     cursor.execute("CREATE TABLE IF NOT EXISTS institutions (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, email TEXT NOT NULL)")
-    cursor.execute("CREATE TABLE IF NOT EXISTS email_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_name TEXT NOT NULL, institution_name TEXT NOT NULL, recipients TEXT NOT NULL, ref_no TEXT NOT NULL, pam_ref TEXT, sent_at TEXT NOT NULL)")
+    cursor.execute("CREATE TABLE IF NOT EXISTS email_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_name TEXT NOT NULL, institution_name TEXT NOT NULL, recipients TEXT NOT NULL, ref_no TEXT NOT NULL, pam_ref TEXT, sent_from TEXT, sent_at TEXT NOT NULL)")
     try: cursor.execute("ALTER TABLE email_logs ADD COLUMN pam_ref TEXT")
+    except sqlite3.OperationalError: pass
+    try: cursor.execute("ALTER TABLE email_logs ADD COLUMN sent_from TEXT")
     except sqlite3.OperationalError: pass
     conn.commit()
     return conn
@@ -62,17 +64,18 @@ def verify_auth_code(conn, user_name, auth_code):
     result = conn.execute("SELECT auth_code FROM users WHERE name = ?", (user_name,)).fetchone()
     return result is not None and auth_code == result[0]
 
-def log_email(conn, user_name, institution_name, recipients, ref_no, pam_ref):
+def log_email(conn, user_name, institution_name, recipients, ref_no, pam_ref, sent_from=None):
     conn.execute(
-        "INSERT INTO email_logs (user_name, institution_name, recipients, ref_no, pam_ref, sent_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (user_name, institution_name, recipients, ref_no, pam_ref, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        "INSERT INTO email_logs (user_name, institution_name, recipients, ref_no, pam_ref, sent_from, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (user_name, institution_name, recipients, ref_no, pam_ref, sent_from, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     )
     conn.commit()
 
 def get_email_logs(conn):
-    df = pd.read_sql_query("SELECT id, user_name, institution_name, recipients, ref_no, pam_ref, sent_at FROM email_logs ORDER BY datetime(sent_at) DESC", conn)
+    df = pd.read_sql_query("SELECT id, user_name, institution_name, recipients, ref_no, pam_ref, sent_from, sent_at FROM email_logs ORDER BY datetime(sent_at) DESC", conn)
     if df.empty: return df
     if "pam_ref" in df.columns: df["pam_ref"] = df["pam_ref"].fillna("")
+    if "sent_from" in df.columns: df["sent_from"] = df["sent_from"].fillna("N/A")
     mask = df["ref_no"].astype(str).str.strip() != ""
     return pd.concat([df[mask].drop_duplicates(subset=["ref_no"], keep="first"), df[~mask]]).sort_values(by="sent_at", ascending=False)
 
@@ -142,7 +145,7 @@ def _send_email(token, to, cc, subject, body, aids, base_url):
 def send_email_via_zimbra(to, cc, files, subject="रोक्का जानकारी"):
     """Generator yielding progress updates for st.status."""
     if not ZIMBRA_EMAIL or not ZIMBRA_PASSWORD: raise ValueError("ZIMBRA credentials missing.")
-    signature = "भूमि प्रशासन कार्यालय\nचावहिल, काठमाण्डौं\n\nLand Administration Office\nChabahil, Kathmandu\n\n📞 01-4822617\n✉️ chabahil@dolma.gov.np\n🌐 https://chabahil.dolma.gov.np/office/chabahil"
+    signature = "भूमि प्रशासन कार्यालय\nचावहिल, काठमाण्डौं\n\nLand Administration Office\nChabahil, Kathmandu\n\n📞 01-4822617\n✉️ chabahil@dolma.gov.np, bpkchabahil@gmail.com\n🌐 https://chabahil.dolma.gov.np/office/chabahil"
     
     yield "🔐 Validating Zimbra session...", 10
     time.sleep(0.4)
@@ -281,7 +284,7 @@ def render_send_email_page(institution_names):
                 
                 # Log on success
                 with sqlite3.connect(DB_NAME) as db:
-                    log_email(db, data["selected_user"], data["selected_institution"], ", ".join([to]+cc), data["ref_no"], data.get("pam_ref",""))
+                    log_email(db, data["selected_user"], data["selected_institution"], ", ".join([to]+cc), data["ref_no"], data.get("pam_ref",""), ZIMBRA_EMAIL)
                 
                 st.session_state.last_sent_to = to
                 st.session_state.last_sent_cc = cc
@@ -302,40 +305,53 @@ def render_send_email_page(institution_names):
 
     # 4. Show Form ONLY when not sending and dialog is closed
     if not st.session_state.sending_email and not st.session_state.show_auth_popup:
-        with st.form(key=f"email_form_{st.session_state.form_version}"):
-            files = st.file_uploader("📎 Upload Documents (.pdf, .docx)", type=ALLOWED_EXTENSIONS, accept_multiple_files=True, help="Max 10MB/file, 25MB total")
-            inst = st.selectbox("🏛️ Select Institution", institution_names, index=None, placeholder="Choose an institution...")
-            cc = st.text_input("📧 CC Emails (optional)", placeholder="branch@bank.com, manager@bank.com")
-            ref = st.text_input("🔖 Reference Number", placeholder="RK1234567").upper().strip()
-            pam = st.text_input("📋 PAM Reference Number (optional)", placeholder="Ref. number provided by bank").upper().strip()
+        fv = st.session_state.form_version
+        
+        files = st.file_uploader("📎 Upload Documents (.pdf, .docx)", type=ALLOWED_EXTENSIONS, accept_multiple_files=True, help="Max 10MB/file, 25MB total", key=f"files_{fv}")
+        inst = st.selectbox("🏛️ Select Institution", institution_names, index=None, placeholder="Choose an institution...", key=f"inst_{fv}")
+        
+        if inst:
+            email_addr = st.session_state.institution_map.get(inst)
+            st.markdown(f"<div style='margin-top: -10px; margin-bottom: 10px; color: #10b981; font-size: 0.9rem;'>✅ <b>{email_addr}</b></div>", unsafe_allow_html=True)
             
-            submitted = st.form_submit_button("🚀 Send Email", type="primary", use_container_width=True)
+        cc = st.text_input("📧 CC Emails (optional)", placeholder="branch@bank.com, manager@bank.com", key=f"cc_{fv}")
+        
+        ref_raw = st.text_input("🔖 Reference Number", placeholder="RK1234567", key=f"ref_{fv}")
+        ref = ref_raw.upper().strip() if ref_raw else ""
+        
+        pam_raw = st.text_input("📋 PAM Reference Number (optional)", placeholder="Ref. number provided by bank", key=f"pam_{fv}")
+        pam = pam_raw.upper().strip() if pam_raw else ""
+        
+        submitted = st.button("🚀 Send Email", type="primary", use_container_width=True)
+        
+        if submitted:
+            if not ZIMBRA_EMAIL or not ZIMBRA_PASSWORD:
+                st.error("🔑 Zimbra credentials missing. Check `.env` file.")
+                st.stop()
+            if not inst:
+                st.error("🏛️ Please select an institution.")
+                st.stop()
+            if not validate_ref_no(ref):
+                st.error("🔖 Reference Number must start with 'RK' followed by 7 digits (e.g., RK1234567)")
+                st.stop()
+            if not files:
+                st.error("📎 Please upload at least one file.")
+                st.stop()
+            v, e = validate_files(files)
+            if not v: st.error(e); st.stop()
+            vc, cc_list = validate_cc(cc)
+            if not vc: st.error("📧 Invalid CC email format. Use comma-separated valid emails."); st.stop()
             
-            if submitted:
-                if not ZIMBRA_EMAIL or not ZIMBRA_PASSWORD:
-                    st.error("🔑 Zimbra credentials missing. Check `.env` file.")
-                    st.stop()
-                if not validate_ref_no(ref):
-                    st.error("🔖 Reference Number must start with 'RK' followed by 7 digits (e.g., RK1234567)")
-                    st.stop()
-                if not files:
-                    st.error("📎 Please upload at least one file.")
-                    st.stop()
-                v, e = validate_files(files)
-                if not v: st.error(e); st.stop()
-                vc, cc_list = validate_cc(cc)
-                if not vc: st.error("📧 Invalid CC email format. Use comma-separated valid emails."); st.stop()
-                
-                st.session_state.form_data = {
-                    "selected_user": st.session_state.selected_user,
-                    "uploaded_files": files,
-                    "selected_institution": inst,
-                    "cc_list": cc_list,
-                    "ref_no": ref,
-                    "pam_ref": pam
-                }
-                st.session_state.show_auth_popup = True
-                st.rerun()
+            st.session_state.form_data = {
+                "selected_user": st.session_state.selected_user,
+                "uploaded_files": files,
+                "selected_institution": inst,
+                "cc_list": cc_list,
+                "ref_no": ref,
+                "pam_ref": pam
+            }
+            st.session_state.show_auth_popup = True
+            st.rerun()
 
 def render_dashboard(conn):
     st.title("📊 Email Logs Dashboard")

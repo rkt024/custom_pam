@@ -3,13 +3,13 @@
 echo Activating virtual environment...
 call venv\Scripts\activate
 
-echo Starting Email app...
+echo Starting Dolma Email app...
 
-streamlit run v2.py
+streamlit run dolma_email.py
 
 echo.
 echo ==========================================
-echo   Email app is running successfully!
+echo   Dolma Email app is running successfully!
 echo   Open: http://localhost:8502
 echo ==========================================
 
