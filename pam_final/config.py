@@ -12,10 +12,6 @@ if not VERIFY_SSL:
 
 DB_PATH = os.getenv("DB_PATH", "pam_app.db")
 TRACKING_DB_PATH = os.getenv("TRACKING_DB_PATH", "tracking.db")
-SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
-SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
-SMTP_USERNAME = os.getenv("SMTP_USERNAME", "")
-SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 
 
 BASE_URL = "https://public.dolma.gov.np"
@@ -30,7 +26,7 @@ BASE_HEADERS = {
 
 PAGES = [
     "Dashboard",
-    "Email",
+    "Check Ref Status",
     "Likhat Parit",
     "Rokka/Fukuwa",
     "Samsodan",

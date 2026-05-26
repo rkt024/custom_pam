@@ -7,7 +7,7 @@ from components.sidebar import sidebar
 from components.table import render_table
 from pages.login import login_page
 from pages.dashboard import dashboard_page
-from pages.email import email_page
+from pages.check_ref_status import check_ref_status_page
 from services.db_service import init_db
 from services.tracking_db_service import init_tracking_db
 
@@ -55,8 +55,8 @@ def main():
 
     if selected == "Dashboard":
         dashboard_page()
-    elif selected == "Email":
-        email_page()
+    elif selected == "Check Ref Status":
+        check_ref_status_page()
     else:
         render_table(selected)
 

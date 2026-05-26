@@ -119,3 +119,12 @@ def do_verify(ref):
     else:
         st.session_state["flash_message"] = f"❌ Verify Error: {res.status_code if res else 'No Response'}"
         st.session_state["flash_type"] = "error"
+
+def fetch_ref_status(ref_no):
+    url = f"{BASE_URL}/pam/app/refrencedetails/{ref_no}"
+    res = api_call(url, method="GET")
+    if res and res.ok:
+        data = res.json()
+        if data.get("status"):
+            return data
+    return None

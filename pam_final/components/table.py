@@ -49,7 +49,7 @@ def render_table(page_name):
     if c2.button("Next ➡", disabled=st.session_state["page_num"]==total_pages, key="btn_next"):
         st.session_state["page_num"] += 1; st.session_state["expanded_row"] = None; st.session_state["return_mode_ref"] = None; st.rerun()
         
-    st.download_button("📥 Export CSV", df.to_csv(index=False).encode("utf-8"), f"{page_name}.csv", "text/csv", key="btn_csv")
+    st.download_button("📥 Export CSV", df.to_csv(index=False).encode("utf-8-sig"), f"{page_name}.csv", "text/csv", key="btn_csv")
     st.divider()
 
     # Table Header
