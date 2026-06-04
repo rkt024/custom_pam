@@ -46,6 +46,31 @@ def check_ref_status_page():
                 subprocess_val = get_v(inner_data, ['SUBPROCESS_NP', 'subprocessname', 'subprocess'])
                 created_at_val = get_v(inner_data, ['CREATEDAT', 'created_at', 'createddate', 'date'])
                 app_status_val = get_v(inner_data, ['APPLICATIONSTATUS', 'status'])
+                status_code = {
+                    "1" : "SD  मा पेश गरिएको ।",
+                    "6" : "चेकरबाट मेकरमा 'फिर्ता' आएको छ ।",
+                    "8" : "'चेकरको' मा पठाइएको छ ।",
+                    "30" : "LRIMS मा 'ट्रान्सफर्ड' भैसक्यो ।",
+                    "31" : "भु-सेवा / मेकरको 'ड्राफ्टमा' छ ।",
+                    "32" : "बैँकले 'रुजु' गराउन SD मा पठाएको छ ।",
+                    "33" : "SD ले बैँको 'एप्रुभरको' मा पठाएको छ ।"
+                }
+                status_message = status_code.get(str(app_status_val), "स्थिति उपलब्ध छैन ।")
+                lrims_refno = get_v(inner_data, ['DOLMA_REFERENCENO'])
+                
+                dolma_status = get_v(data, ['dolma_status'], {})
+                uploaded_by = "-"
+                uploaded_date = "-"
+
+                if isinstance(dolma_status, dict):
+                    tameli_detail = dolma_status.get("tameli", [])
+
+                    if isinstance(tameli_detail, list) and tameli_detail:
+                        first_record = tameli_detail[0]
+
+                        if isinstance(first_record, dict):
+                            uploaded_by = first_record.get("sequenceno", "-")
+                            uploaded_date = first_record.get("uploadeddate", "-")
                 
                 st.markdown(f"<div style='text-align: center'><b>पेश गरिने कार्यालय</b><br>{office_val}</div>", unsafe_allow_html=True)
                 st.markdown("<br>", unsafe_allow_html=True)
@@ -53,16 +78,29 @@ def check_ref_status_page():
                 scol1, scol2 = st.columns(2)
                 with scol1:
                     st.markdown(f"**जारी गर्ने व्यक्ति**<br>{created_by_val}", unsafe_allow_html=True)
-                    st.markdown("<br>", unsafe_allow_html=True)
+                    # st.markdown("<br>", unsafe_allow_html=True)
                     st.markdown(f"**प्रक्रिया**<br>{process_val}", unsafe_allow_html=True)
                 with scol2:
                     st.markdown(f"**जारी गरिएको मिति**<br>{created_at_val}", unsafe_allow_html=True)
-                    st.markdown("<br>", unsafe_allow_html=True)
+                    # st.markdown("<br>", unsafe_allow_html=True)
                     st.markdown(f"**उप-प्रकार**<br>{subprocess_val}", unsafe_allow_html=True)
                 
-                st.markdown("<br>", unsafe_allow_html=True)
-                st.markdown(f"**स्थिति**<br>{app_status_val}", unsafe_allow_html=True)
-                
+                scol1, scol2 = st.columns(2)
+                with scol1:
+                    # st.markdown("<br>", unsafe_allow_html=True)
+                    st.markdown(f"**स्थिति**<br>{status_message}", unsafe_allow_html=True)
+                with scol2:
+                    st.markdown(f"**Lrims ref no:** <br> {lrims_refno}", unsafe_allow_html=True)
+
+                st.divider()
+
+                scol1, scol2 = st.columns(2)
+                with scol1:
+                    # st.markdown("<br>", unsafe_allow_html=True)
+                    st.markdown(f"**तामेली अपलोड मितिः**<br>{uploaded_date}", unsafe_allow_html=True)
+                with scol2:
+                    st.markdown(f"**अपलोड गर्नेः** <br> {uploaded_by}", unsafe_allow_html=True)
+
                 st.divider()
                 
                 # 2. LRIMS / Status Header
