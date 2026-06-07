@@ -79,8 +79,13 @@ def render_table(page_name):
     st.divider()
 
     # Table Header
-    col_defs = st.columns([1.5, 1.5, 1.5, 1.5, 1.5, 0.6, 0.8, 0.8, 0.8]) if is_rokka else st.columns([1.5, 1.5, 1.5, 1.5, 0.6, 0.8, 0.8])
-    headers = ["Ref No", "User", "Date", "Process", "Agency", "", "", "", ""] if is_rokka else ["Ref No", "User", "Date", "Process", "", "", ""]
+    if is_rokka:
+        col_defs = st.columns([1.2, 1.2, 1.2, 1.2, 1.5, 0.8])
+        headers = ["Ref No", "User", "Date", "Process", "Agency", "Action"]
+    else:
+        col_defs = st.columns([1.2, 1.2, 1.2, 1.2, 0.8, 0.8])
+        headers = ["Ref No", "User", "Date", "Process", "Action", ""]
+        
     for i, h in enumerate(headers):
         col_defs[i].markdown(f"**{h}**")
     st.divider()
@@ -91,9 +96,11 @@ def render_table(page_name):
     
     for _, row in page_df.iterrows():
         ref = str(row["reference_no"])
-        cols = st.columns([1.5, 1.5, 1.5, 1.5, 1.5, 0.6, 0.8, 0.8, 0.8]) if is_rokka else st.columns([1.5, 1.5, 1.5, 1.5, 0.6, 0.8, 0.8])
         
-        idx_offset = 5 if is_rokka else 4
+        if is_rokka:
+            cols = st.columns([1.2, 1.2, 1.2, 1.2, 1.5, 0.8])
+        else:
+            cols = st.columns([1.2, 1.2, 1.2, 1.2, 0.8, 0.8])
         
         if is_rokka and ref in checked_refs:
             # Verified green color
@@ -104,45 +111,58 @@ def render_table(page_name):
         cols[1].write(row["username"])
         cols[2].write(row["date"])
         cols[3].write(row["process"])
+        
         if is_rokka:
             cols[4].write(row.get("agency", "-") or "-")
 
         expanded = st.session_state.get("expanded_row") == ref
         
-        # View Button (Rokka/Fukuwa Only)
         if is_rokka:
-            if cols[idx_offset].button("👁️ View" if not expanded else "Hide", key=f"view_{ref}", type="primary" if not expanded else "secondary", use_container_width=True):
-                if expanded: 
-                    st.session_state["expanded_row"] = None
-                else: 
-                    st.session_state["expanded_row"] = ref
+            # Only the View button on the main row for Rokka to save space
+            if cols[5].button("👁️ View" if not expanded else "Hide", key=f"view_{ref}", type="primary" if not expanded else "secondary", use_container_width=True):
+                st.session_state["expanded_row"] = None if expanded else ref
                 st.rerun()
-
-            # Verify Button (Only for Fukuwa process)
-            is_fukuwa = "fukuwa" in str(row.get("process", "")).lower()
-            if is_fukuwa:
-                if cols[idx_offset+1].button("✅ Verify", key=f"verify_{ref}", use_container_width=True):
-                    do_verify(ref)
-                    st.rerun()
-
-            tr_col_idx = idx_offset + 2
-            ret_col_idx = idx_offset + 3
         else:
-            tr_col_idx = idx_offset + 1
-            ret_col_idx = idx_offset + 2
-
-        # Transfer Button
-        if cols[tr_col_idx].button("🔄 Transfer", key=f"tr_{ref}", use_container_width=True):
-            do_transfer(ref, row["process"])
-            st.rerun()
-            
-        # Return Button
-        if cols[ret_col_idx].button("↩️ Return", key=f"ret_{ref}", use_container_width=True):
-            return_dialog(ref)
+            # For non-rokka, show Transfer and Return directly
+            if cols[4].button("🔄 Transfer", key=f"tr_{ref}", use_container_width=True):
+                do_transfer(ref, row["process"])
+                st.rerun()
+                
+            if cols[5].button("↩️ Return", key=f"ret_{ref}", use_container_width=True):
+                return_dialog(ref)
 
         # Expanded Detail (Rokka/Fukuwa Only)
         if expanded and is_rokka:
             with st.container(border=True):
+                # ---------------- ACTION BAR INSIDE EXPANDED VIEW ----------------
+                is_fukuwa = "fukuwa" in str(row.get("process", "")).lower()
+                
+                act_cols = st.columns(4)
+                if is_fukuwa:
+                    if act_cols[0].button("↪️ Forward", key=f"verify_{ref}", use_container_width=True):
+                        do_verify(ref)
+                        st.rerun()
+                
+                if act_cols[1].button("🔄 Transfer", key=f"ex_tr_{ref}", use_container_width=True):
+                    do_transfer(ref, row["process"])
+                    st.rerun()
+                    
+                if act_cols[2].button("↩️ Return", key=f"ex_ret_{ref}", use_container_width=True):
+                    return_dialog(ref)
+                    
+                is_verified = ref in checked_refs
+                if not is_verified:
+                    if act_cols[3].button("✅ Mark Verified", key=f"mark_ver_{ref}", type="primary", use_container_width=True):
+                        mark_as_checked(ref, st.session_state.get("username", "Unknown"))
+                        st.rerun()
+                else:
+                    if act_cols[3].button("❌ Unmark Verified", key=f"unmark_ver_{ref}", type="secondary", use_container_width=True):
+                        unmark_as_checked(ref)
+                        st.rerun()
+                
+                st.divider()
+                
+                # ---------------- REFERENCE DETAILS ----------------
                 detail = fetch_detail_cached(ref, st.session_state["token"])
                 if detail:
                     process = detail.get("PROCESSREGISTRATION", {})
@@ -164,22 +184,8 @@ def render_table(page_name):
                         if isinstance(fukuwa, list) and len(fukuwa) > 0:
                             agency_detail = fukuwa[0].get("tblrokkaagency", {}).get("agencyname_np", "-")
 
-                    # Header with mark verified toggle
-                    c_head, c_btn = st.columns([3, 1])
-                    c_head.markdown("##### Reference Details")
+                    st.markdown("##### 📄 Reference Details")
                     
-                    is_verified = ref in checked_refs
-                    if not is_verified:
-                        if c_btn.button("✅ Mark Verified", key=f"mark_ver_{ref}", type="primary"):
-                            mark_as_checked(ref, st.session_state.get("username", "Unknown"))
-                            st.rerun()
-                    else:
-                        if c_btn.button("❌ Unmark Verified", key=f"unmark_ver_{ref}", type="secondary"):
-                            unmark_as_checked(ref)
-                            st.rerun()
-                            
-                    st.divider()
-
                     c1, c2, c3, c4 = st.columns(4)
                     c1.markdown(f"**Municipality**  \n<small>{munc}</small>", unsafe_allow_html=True)
                     c2.markdown(f"**Agency**  \n<small>{agency_detail}</small>", unsafe_allow_html=True)
@@ -187,4 +193,4 @@ def render_table(page_name):
                     c4.markdown(f"**Date**  \n<small>{process.get('dateofapplication', '-')}</small>", unsafe_allow_html=True)
                 else:
                     st.error("❌ Failed to load detail data")
-            st.divider()
+            st.write("") # slight spacing after expanded block

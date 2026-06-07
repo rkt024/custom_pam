@@ -26,8 +26,8 @@ BASE_HEADERS = {
 PAGES = [
     "Dashboard",
     "Check Ref Status",
-    "Likhat Parit",
     "Rokka/Fukuwa",
+    "Likhat Parit",
     "Samsodan",
     "Halsabik",
     "Namsari",
