@@ -10,7 +10,6 @@ VERIFY_SSL = False
 if not VERIFY_SSL:
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-DB_PATH = os.getenv("DB_PATH", "pam_app.db")
 TRACKING_DB_PATH = os.getenv("TRACKING_DB_PATH", "tracking.db")
 
 

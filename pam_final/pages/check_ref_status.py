@@ -72,74 +72,62 @@ def check_ref_status_page():
                             uploaded_by = first_record.get("sequenceno", "-")
                             uploaded_date = first_record.get("uploadeddate", "-")
                 
-                st.markdown(f"<div style='text-align: center'><b>पेश गरिने कार्यालय</b><br>{office_val}</div>", unsafe_allow_html=True)
-                st.markdown("<br>", unsafe_allow_html=True)
+                # 1. Main Details Header
+                st.markdown(f"#### 🏢 {office_val} <span style='font-size:14px; color:gray;'>(पेश गरिने कार्यालय)</span>", unsafe_allow_html=True)
                 
-                scol1, scol2 = st.columns(2)
-                with scol1:
-                    st.markdown(f"**जारी गर्ने व्यक्ति**<br>{created_by_val}", unsafe_allow_html=True)
-                    # st.markdown("<br>", unsafe_allow_html=True)
-                    st.markdown(f"**प्रक्रिया**<br>{process_val}", unsafe_allow_html=True)
-                with scol2:
-                    st.markdown(f"**जारी गरिएको मिति**<br>{created_at_val}", unsafe_allow_html=True)
-                    # st.markdown("<br>", unsafe_allow_html=True)
-                    st.markdown(f"**उप-प्रकार**<br>{subprocess_val}", unsafe_allow_html=True)
-                
-                scol1, scol2 = st.columns(2)
-                with scol1:
-                    # st.markdown("<br>", unsafe_allow_html=True)
-                    st.markdown(f"**स्थिति**<br>{status_message}", unsafe_allow_html=True)
-                with scol2:
-                    st.markdown(f"**Lrims ref no:** <br> {lrims_refno}", unsafe_allow_html=True)
-
-                st.divider()
-
-                scol1, scol2 = st.columns(2)
-                with scol1:
-                    # st.markdown("<br>", unsafe_allow_html=True)
-                    st.markdown(f"**तामेली अपलोड मितिः**<br>{uploaded_date}", unsafe_allow_html=True)
-                with scol2:
-                    st.markdown(f"**अपलोड गर्नेः** <br> {uploaded_by}", unsafe_allow_html=True)
-
-                st.divider()
-                
-                # 2. LRIMS / Status Header
+                # Fetch all statuses first
                 dolma_status = get_v(data, ['dolma_status', 'dolmastatus'], {})
                 reg_no = get_v(dolma_status, ['REGISTRATIONNO', 'registration_no'], get_v(data, ['REGISTRATIONNO', 'registration_no']))
                 lrims_status = get_v(dolma_status, ['APPLICATIONSTATUS', 'status'])
+
+                # Grid Layout 1
+                c1, c2, c3, c4 = st.columns(4)
+                c1.markdown(f"**👤 जारी गर्ने व्यक्ति:**<br><small>{created_by_val}</small>", unsafe_allow_html=True)
+                c2.markdown(f"**📅 मिति:**<br><small>{created_at_val}</small>", unsafe_allow_html=True)
+                c3.markdown(f"**📋 प्रक्रिया:**<br><small>{process_val}</small>", unsafe_allow_html=True)
+                c4.markdown(f"**📎 उप-प्रकार:**<br><small>{subprocess_val}</small>", unsafe_allow_html=True)
+
+                st.write("")
                 
-                st.markdown("##### LRIMS स्थिति")
-                st.write(f"**Application Status:** {lrims_status}")
-                st.write(f"**Registration number:** {reg_no}")
+                # Grid Layout 2
+                c1, c2, c3, c4 = st.columns(4)
+                c1.markdown(f"**🔖 LRIMS Ref:**<br><small>{lrims_refno}</small>", unsafe_allow_html=True)
+                c2.markdown(f"**📌 स्थिति:**<br><span style='color:#1f77b4; font-weight:bold; font-size:14px;'>{status_message}</span>", unsafe_allow_html=True)
+                c3.markdown(f"**🏦 LRIMS Status:**<br><small>{lrims_status}</small>", unsafe_allow_html=True)
+                c4.markdown(f"**🔢 Reg No:**<br><small>{reg_no}</small>", unsafe_allow_html=True)
+
+                st.write("")
+
+                # Upload Info
+                c1, c2 = st.columns(2)
+                c1.markdown(f"<small>**📅 तामेली अपलोड मितिः** {uploaded_date}</small>", unsafe_allow_html=True)
+                c2.markdown(f"<small>**👤 अपलोड गर्नेः** {uploaded_by}</small>", unsafe_allow_html=True)
                 
-                st.divider()
+                st.write("")
                 
                 # 3. Timeline / Status History Section
-                st.markdown("##### पछिल्ला स्थितिहरुको विवरण")
                 history = get_v(data, ['dataStatusDetail', 'datastatusdetail'], [])
                 if history and isinstance(history, list):
-                    for idx, item in enumerate(history):
-                        status_code = get_v(item, ["APPLICATIONSTATUS", "applicationstatuscode", "status"])
-                        desc = get_v(item, ["DESCRIPTION", "description"])
-                        uname = get_v(item, ["USERNAME", "username"])
-                        
-                        raw_date = get_v(item, ["CREATEDDATE", "createdat", "date"])
-                        cdate = raw_date
-                        if isinstance(raw_date, str) and "T" in raw_date:
-                            try:
-                                import datetime
-                                dt = datetime.datetime.strptime(raw_date.split(".")[0], "%Y-%m-%dT%H:%M:%S")
-                                dt += datetime.timedelta(hours=5, minutes=45) # Convert UTC to NPT
-                                cdate = dt.strftime("%Y-%m-%d %H:%M:%S")
-                            except:
-                                pass
-                        
-                        st.write(f"**Application Status:** {status_code}")
-                        st.write(f"**विवरण:** {desc} by **{uname}**")
-                        st.write(f"**मिति:** {cdate}")
-                        
-                        if idx < len(history) - 1:
-                            st.divider()
+                    with st.expander(f"📜 पछिल्ला स्थितिहरुको विवरण ({len(history)} Updates)", expanded=False):
+                        for idx, item in enumerate(history):
+                            status_code = get_v(item, ["APPLICATIONSTATUS", "applicationstatuscode", "status"])
+                            desc = get_v(item, ["DESCRIPTION", "description"])
+                            uname = get_v(item, ["USERNAME", "username"])
+                            
+                            raw_date = get_v(item, ["CREATEDDATE", "createdat", "date"])
+                            cdate = raw_date
+                            if isinstance(raw_date, str) and "T" in raw_date:
+                                try:
+                                    import datetime
+                                    dt = datetime.datetime.strptime(raw_date.split(".")[0], "%Y-%m-%dT%H:%M:%S")
+                                    dt += datetime.timedelta(hours=5, minutes=45) # Convert UTC to NPT
+                                    cdate = dt.strftime("%Y-%m-%d %H:%M:%S")
+                                except:
+                                    pass
+                            
+                            st.markdown(f"<small><b>{cdate}</b> | {status_code} | {desc} (by {uname})</small>", unsafe_allow_html=True)
+                            if idx < len(history) - 1:
+                                st.markdown("<hr style='margin: 0.5em 0; border: 0; border-top: 1px solid #ddd;'>", unsafe_allow_html=True)
                             
             with st.expander("🔍 Debug: View Raw Response Data"):
                 st.json(data)

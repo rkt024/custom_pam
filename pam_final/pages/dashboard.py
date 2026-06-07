@@ -3,30 +3,37 @@ from services.data_service import do_transfer, do_return
 
 def dashboard_page():
     st.title("🏛️ DOLMA Dashboard")
+    st.markdown("Welcome to the DOLMA Portal Dashboard. Use the Quick Response tool below for fast actions.")
+    st.write("") # small spacing
 
     # Compact centered quick response section
-    left, center, right = st.columns([1.5, 2, 1.5])
+    left, center, right = st.columns([1, 2, 1])
 
     with center:
         st.markdown("### ⚡ Quick Response")
         with st.container(border=True):
-            t_id = st.text_input(
-                "Reference No.",
-                max_chars=7,
-                placeholder="Enter 7-digit Reference No.",
-                key="dash_ref"
-            )
-
-            t_type = st.selectbox(
-                "Type",
-                ["Rokka", "Fukuwa", "Others"],
-                key="dash_type"
-            )
+            # Use columns to group related inputs horizontally
+            inp_col1, inp_col2 = st.columns(2)
+            
+            with inp_col1:
+                t_id = st.text_input(
+                    "Reference No.",
+                    max_chars=7,
+                    placeholder="Enter 7 digits",
+                    key="dash_ref"
+                )
+                
+            with inp_col2:
+                t_type = st.selectbox(
+                    "Type",
+                    ["Rokka", "Fukuwa", "Others"], index=2,
+                    key="dash_type"
+                )
 
             remarks = st.text_area(
                 "Remarks",
                 value="भू सेवाबाट माग भए बमोजिम फिर्ता ।",
-                height=70,
+                height=68,
                 key="dash_remarks"
             )
 
@@ -35,10 +42,10 @@ def dashboard_page():
             if t_id and not is_valid:
                 st.warning("⚠️ Enter exactly 7 digits")
 
-            col1, col2 = st.columns(2)
+            btn_col1, btn_col2 = st.columns(2)
 
             # TRANSFER
-            if col1.button(
+            if btn_col1.button(
                 "🔄 Transfer",
                 use_container_width=True,
                 type="primary"
@@ -50,7 +57,7 @@ def dashboard_page():
                     st.rerun()
 
             # RETURN
-            if col2.button(
+            if btn_col2.button(
                 "↩️ Return",
                 use_container_width=True
             ):
@@ -61,6 +68,3 @@ def dashboard_page():
                 else:
                     do_return(t_id, remarks)
                     st.rerun()
-
-
-

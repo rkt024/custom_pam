@@ -8,7 +8,6 @@ from components.table import render_table
 from pages.login import login_page
 from pages.dashboard import dashboard_page
 from pages.check_ref_status import check_ref_status_page
-from services.db_service import init_db
 from services.tracking_db_service import init_tracking_db
 
 # Initialize state early to check login status
@@ -35,16 +34,31 @@ st.markdown("""
 [data-testid="stSidebarContent"] {
     padding-top: 1rem;
 }
+
+/* Custom UI Tweaks */
+/* Smooth button transitions */
+button {
+    transition: all 0.2s ease-in-out !important;
+}
+
+/* Improve container styling */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    border-radius: 8px !important;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05) !important;
+}
+
+/* Tweak text inputs to look slightly better */
+[data-testid="stTextInput"] input {
+    border-radius: 6px !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
 def main():
     # State is already initialized above
-    init_db()
     init_tracking_db()
 
     if not st.session_state["logged_in"]:
-
         login_page()
         return
 

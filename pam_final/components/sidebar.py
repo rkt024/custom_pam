@@ -1,7 +1,18 @@
 import streamlit as st
 from config import PAGES
 
+def toggle_theme():
+    if st.session_state.theme == "light":
+        st._config.set_option("theme.base", "dark")
+        st.session_state.theme = "dark"
+    else:
+        st._config.set_option("theme.base", "light")
+        st.session_state.theme = "light"
+
 def sidebar():
+    if "theme" not in st.session_state:
+        st.session_state.theme = "light"
+
     st.sidebar.title("🏛️ DOLMA Portal")
     st.sidebar.caption(f"👤 {st.session_state.get('username', '')}")
     st.sidebar.divider()
@@ -17,5 +28,15 @@ def sidebar():
         st.session_state["expanded_row"] = None
         
     st.sidebar.divider()
-    if st.sidebar.button("🧹 Clear Cache", key="btn_cache"): st.cache_data.clear(); st.sidebar.success("Cache cleared")
-    if st.sidebar.button("🚪 Logout", key="btn_logout"): st.session_state.clear(); st.rerun()
+    
+    # Theme toggler
+    theme_icon = "🌙 Switch to Dark Mode" if st.session_state.theme == "light" else "☀️ Switch to Light Mode"
+    st.sidebar.button(theme_icon, on_click=toggle_theme, use_container_width=True)
+
+    if st.sidebar.button("🧹 Clear Cache", key="btn_cache", use_container_width=True): 
+        st.cache_data.clear()
+        st.sidebar.success("Cache cleared")
+        
+    if st.sidebar.button("🚪 Logout", key="btn_logout", use_container_width=True): 
+        st.session_state.clear()
+        st.rerun()

@@ -28,6 +28,12 @@ def mark_as_checked(ref, username):
         ''', (str(ref), timestamp, username))
         conn.commit()
 
+def unmark_as_checked(ref):
+    with get_tracking_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM checked_rows WHERE reference_no = ?', (str(ref),))
+        conn.commit()
+
 def get_checked_refs():
     with get_tracking_connection() as conn:
         cursor = conn.cursor()

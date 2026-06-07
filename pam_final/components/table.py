@@ -2,7 +2,17 @@ import streamlit as st
 import math
 from config import PROCESS_IDS, ROWS_PER_PAGE
 from services.data_service import fetch_registration_data_cached, fetch_detail_cached, do_transfer, do_return, do_verify
-from services.tracking_db_service import get_checked_refs, mark_as_checked
+from services.tracking_db_service import get_checked_refs, mark_as_checked, unmark_as_checked
+
+@st.dialog("↩️ Return Reference")
+def return_dialog(ref):
+    remarks = st.text_area("Remarks", value="भू सेवाबाट माग भए बमोजिम फिर्ता ।")
+    c_c, c_x = st.columns(2)
+    if c_c.button("✅ Confirm Return", type="primary", use_container_width=True):
+        do_return(ref, remarks)
+        st.rerun()
+    if c_x.button("❌ Cancel", use_container_width=True):
+        st.rerun()
 
 def render_table(page_name):
     pid = PROCESS_IDS[page_name]
@@ -23,19 +33,35 @@ def render_table(page_name):
             st.session_state["page_num"] = 1
             st.session_state["search_query"] = ""
             st.session_state["expanded_row"] = None
-            st.session_state["return_mode_ref"] = None
 
     df = st.session_state["table_data"]
     if df.empty:
         st.info("No records found.")
         return
 
-    # Search
-    search = st.text_input("🔍 Search", value=st.session_state["search_query"], key="search_input")
+    # Check refs state
+    checked_refs = get_checked_refs() if is_rokka else set()
+
+    # Sort and Filter Options
+    col_search, col_sort = st.columns([2, 1])
+    with col_search:
+        search = st.text_input("🔍 Search", value=st.session_state["search_query"], key="search_input")
+    
+    sort_option = "All"
+    if is_rokka:
+        with col_sort:
+            sort_option = st.selectbox("Sort by Status", ["All", "Verified Only", "Not Verified Only"], key="sort_status")
+
     if search:
         mask = df.astype(str).apply(lambda col: col.str.contains(search, case=False, na=False)).any(axis=1)
         df = df[mask]
     st.session_state["search_query"] = search
+    
+    if is_rokka:
+        if sort_option == "Verified Only":
+            df = df[df["reference_no"].astype(str).isin(checked_refs)]
+        elif sort_option == "Not Verified Only":
+            df = df[~df["reference_no"].astype(str).isin(checked_refs)]
     
     total = len(df)
     total_pages = max(1, math.ceil(total / ROWS_PER_PAGE))
@@ -44,10 +70,10 @@ def render_table(page_name):
     # Pagination
     c1, _, _, c2 = st.columns([1, 2, 2, 1])
     if c1.button("⬅ Prev", disabled=st.session_state["page_num"]==1, key="btn_prev"):
-        st.session_state["page_num"] -= 1; st.session_state["expanded_row"] = None; st.session_state["return_mode_ref"] = None; st.rerun()
+        st.session_state["page_num"] -= 1; st.session_state["expanded_row"] = None; st.rerun()
     c2.text(f"Page {st.session_state['page_num']}/{total_pages} ({total} records)")
     if c2.button("Next ➡", disabled=st.session_state["page_num"]==total_pages, key="btn_next"):
-        st.session_state["page_num"] += 1; st.session_state["expanded_row"] = None; st.session_state["return_mode_ref"] = None; st.rerun()
+        st.session_state["page_num"] += 1; st.session_state["expanded_row"] = None; st.rerun()
         
     st.download_button("📥 Export CSV", df.to_csv(index=False).encode("utf-8-sig"), f"{page_name}.csv", "text/csv", key="btn_csv")
     st.divider()
@@ -63,30 +89,33 @@ def render_table(page_name):
     start = (st.session_state["page_num"] - 1) * ROWS_PER_PAGE
     page_df = df.iloc[start:start+ROWS_PER_PAGE]
     
-    checked_refs = get_checked_refs() if is_rokka else set()
-    
     for _, row in page_df.iterrows():
         ref = str(row["reference_no"])
         cols = st.columns([1.5, 1.5, 1.5, 1.5, 1.5, 0.6, 0.8, 0.8, 0.8]) if is_rokka else st.columns([1.5, 1.5, 1.5, 1.5, 0.6, 0.8, 0.8])
         
         idx_offset = 5 if is_rokka else 4
-        display_ref = f"✅ {ref}" if is_rokka and ref in checked_refs else ref
-        cols[0].write(display_ref)
+        
+        if is_rokka and ref in checked_refs:
+            # Verified green color
+            cols[0].markdown(f"<span style='color: #28a745; font-weight: bold;'>✅ {ref}</span>", unsafe_allow_html=True)
+        else:
+            cols[0].write(ref)
+            
         cols[1].write(row["username"])
         cols[2].write(row["date"])
         cols[3].write(row["process"])
         if is_rokka:
             cols[4].write(row.get("agency", "-") or "-")
 
-        # View Button (Rokka/Fukuwa Only)
         expanded = st.session_state.get("expanded_row") == ref
+        
+        # View Button (Rokka/Fukuwa Only)
         if is_rokka:
             if cols[idx_offset].button("👁️ View" if not expanded else "Hide", key=f"view_{ref}", type="primary" if not expanded else "secondary", use_container_width=True):
-                if ref not in checked_refs:
-                    mark_as_checked(ref, st.session_state.get("username", "Unknown"))
-                if expanded: st.session_state["expanded_row"] = None
-                else: st.session_state["expanded_row"] = ref
-                st.session_state["return_mode_ref"] = None
+                if expanded: 
+                    st.session_state["expanded_row"] = None
+                else: 
+                    st.session_state["expanded_row"] = ref
                 st.rerun()
 
             # Verify Button (Only for Fukuwa process)
@@ -108,26 +137,8 @@ def render_table(page_name):
             st.rerun()
             
         # Return Button
-        return_mode = st.session_state.get("return_mode_ref") == ref
         if cols[ret_col_idx].button("↩️ Return", key=f"ret_{ref}", use_container_width=True):
-            if not return_mode:
-                st.session_state["return_mode_ref"] = ref
-                st.session_state["expanded_row"] = None
-                st.rerun()
-
-        # Inline Return Form
-        if return_mode:
-            with st.container(border=True):
-                remarks = st.text_input("Remarks", value="भू सेवाबाट माग भए बमोजिम फिर्ता ।", key=f"remarks_{ref}")
-                c_c, c_x = st.columns(2)
-                if c_c.button("✅ Confirm Return", key=f"conf_ret_{ref}", type="primary", use_container_width=True):
-                    do_return(ref, remarks)
-                    st.session_state["return_mode_ref"] = None
-                    st.rerun()
-                if c_x.button("❌ Cancel", key=f"cancel_ret_{ref}", use_container_width=True):
-                    st.session_state["return_mode_ref"] = None
-                    st.rerun()
-            st.divider()
+            return_dialog(ref)
 
         # Expanded Detail (Rokka/Fukuwa Only)
         if expanded and is_rokka:
@@ -153,8 +164,23 @@ def render_table(page_name):
                         if isinstance(fukuwa, list) and len(fukuwa) > 0:
                             agency_detail = fukuwa[0].get("tblrokkaagency", {}).get("agencyname_np", "-")
 
-                    c1, c2, c3, c4 = st.columns(4)
+                    # Header with mark verified toggle
+                    c_head, c_btn = st.columns([3, 1])
+                    c_head.markdown("##### Reference Details")
+                    
+                    is_verified = ref in checked_refs
+                    if not is_verified:
+                        if c_btn.button("✅ Mark Verified", key=f"mark_ver_{ref}", type="primary"):
+                            mark_as_checked(ref, st.session_state.get("username", "Unknown"))
+                            st.rerun()
+                    else:
+                        if c_btn.button("❌ Unmark Verified", key=f"unmark_ver_{ref}", type="secondary"):
+                            unmark_as_checked(ref)
+                            st.rerun()
+                            
+                    st.divider()
 
+                    c1, c2, c3, c4 = st.columns(4)
                     c1.markdown(f"**Municipality**  \n<small>{munc}</small>", unsafe_allow_html=True)
                     c2.markdown(f"**Agency**  \n<small>{agency_detail}</small>", unsafe_allow_html=True)
                     c3.markdown(f"**Process**  \n<small>{process.get('processname', '-')}</small>", unsafe_allow_html=True)
