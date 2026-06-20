@@ -91,11 +91,13 @@ def check_ref_status_page():
                 st.write("")
                 
                 # Grid Layout 2
-                c1, c2, c3, c4 = st.columns(4)
-                c1.markdown(f"**🔖 LRIMS Ref:**<br><small>{lrims_refno}</small>", unsafe_allow_html=True)
-                c2.markdown(f"**📌 स्थिति:**<br><span style='color:#1f77b4; font-weight:bold; font-size:14px;'>{status_message}</span>", unsafe_allow_html=True)
-                c3.markdown(f"**🏦 LRIMS Status:**<br><small>{lrims_status}</small>", unsafe_allow_html=True)
-                c4.markdown(f"**🔢 Reg No:**<br><small>{reg_no}</small>", unsafe_allow_html=True)
+                c1, c2, c3, c4, c5 = st.columns(5)
+                current_ref = get_v(inner_data, ['REFERENCENO', 'referenceno', 'reference_no'], search_ref.strip())
+                c1.markdown(f"**🆔 Ref No:**<br><small>{current_ref}</small>", unsafe_allow_html=True)
+                c2.markdown(f"**🔖 LRIMS Ref:**<br><small>{lrims_refno}</small>", unsafe_allow_html=True)
+                c3.markdown(f"**📌 स्थिति:**<br><span style='color:#1f77b4; font-weight:bold; font-size:14px;'>{status_message}</span>", unsafe_allow_html=True)
+                c4.markdown(f"**🏦 LRIMS Status:**<br><small>{lrims_status}</small>", unsafe_allow_html=True)
+                c5.markdown(f"**🔢 Reg No:**<br><small>{reg_no}</small>", unsafe_allow_html=True)
 
                 st.write("")
 
