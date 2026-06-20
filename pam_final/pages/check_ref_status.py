@@ -1,5 +1,6 @@
 import streamlit as st
-from services.data_service import fetch_ref_status
+from services.data_service import fetch_ref_status, do_transfer, do_verify
+from components.table import return_dialog
 
 def check_ref_status_page():
     st.title("🔍 Check Ref Status")
@@ -102,6 +103,27 @@ def check_ref_status_page():
                 c1, c2 = st.columns(2)
                 c1.markdown(f"<small>**📅 तामेली अपलोड मितिः** {uploaded_date}</small>", unsafe_allow_html=True)
                 c2.markdown(f"<small>**👤 अपलोड गर्नेः** {uploaded_by}</small>", unsafe_allow_html=True)
+                
+                st.write("")
+                
+                # Action Buttons
+                app_status_str = str(app_status_val)
+                if app_status_str in ["1", "32"]:
+                    st.markdown("##### ⚙️ Actions")
+                    act_cols = st.columns(4)
+                    ref_to_action = str(search_ref.strip())
+                    
+                    if app_status_str == "1":
+                        if act_cols[0].button("🔄 Transfer", key=f"ref_tr_{ref_to_action}", use_container_width=True):
+                            do_transfer(ref_to_action, process_val)
+                            st.rerun()
+                        if act_cols[1].button("↩️ Return", key=f"ref_ret_{ref_to_action}", use_container_width=True):
+                            return_dialog(ref_to_action)
+                            
+                    elif app_status_str == "32":
+                        if act_cols[0].button("↪️ Forward", key=f"ref_fwd_{ref_to_action}", use_container_width=True):
+                            do_verify(ref_to_action)
+                            st.rerun()
                 
                 st.write("")
                 

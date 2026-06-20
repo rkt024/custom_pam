@@ -10,12 +10,21 @@ def init_tracking_db():
         cursor = conn.cursor()
         
         cursor.execute('''
-            CREATE TABLE IF NOT EXISTS checked_rows (
-                reference_no TEXT PRIMARY KEY,
+            CREATE TABLE IF NOT EXISTS user_checked_rows (
+                reference_no TEXT,
                 checked_at TEXT,
-                checked_by TEXT
+                checked_by TEXT,
+                PRIMARY KEY (reference_no, checked_by)
             )
         ''')
+        try:
+            cursor.execute('''
+                INSERT OR IGNORE INTO user_checked_rows (reference_no, checked_at, checked_by)
+                SELECT reference_no, checked_at, checked_by FROM checked_rows
+            ''')
+        except:
+            pass
+            
         conn.commit()
 
 def mark_as_checked(ref, username):
@@ -23,19 +32,19 @@ def mark_as_checked(ref, username):
     with get_tracking_connection() as conn:
         cursor = conn.cursor()
         cursor.execute('''
-            INSERT OR IGNORE INTO checked_rows (reference_no, checked_at, checked_by)
+            INSERT OR REPLACE INTO user_checked_rows (reference_no, checked_at, checked_by)
             VALUES (?, ?, ?)
         ''', (str(ref), timestamp, username))
         conn.commit()
 
-def unmark_as_checked(ref):
+def unmark_as_checked(ref, username):
     with get_tracking_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute('DELETE FROM checked_rows WHERE reference_no = ?', (str(ref),))
+        cursor.execute('DELETE FROM user_checked_rows WHERE reference_no = ? AND checked_by = ?', (str(ref), username))
         conn.commit()
 
-def get_checked_refs():
+def get_checked_refs(username):
     with get_tracking_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT reference_no FROM checked_rows")
+        cursor.execute("SELECT reference_no FROM user_checked_rows WHERE checked_by = ?", (username,))
         return {row[0] for row in cursor.fetchall()}

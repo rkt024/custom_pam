@@ -39,7 +39,8 @@ def fetch_registration_data_cached(token, user_id, role_id, office_id, pid):
         "username": r.get("username"),
         "date": r.get("dateofapplication"),
         "process": r.get("processname"),
-        "agency": r.get("rokkaagency")
+        "agency": r.get("rokkaagency"),
+        "status_np": r.get("status_np")
     } for r in data])
     
     df["reference_no"] = pd.to_numeric(df["reference_no"], errors="coerce").astype("Int64")
@@ -111,7 +112,7 @@ def do_verify(ref):
     if res and res.ok:
         d = res.json()
         if d.get("status"):
-            st.session_state["flash_message"] = f"✅ Verified Successfully | ID: {d.get('data')}"
+            st.session_state["flash_message"] = f"✅ Forwarded to bank Successfully | ID: {d.get('data')}"
             st.session_state["flash_type"] = "success"
         else:
             st.session_state["flash_message"] = f"❌ Failed: {d.get('message', 'Unknown Error')}"

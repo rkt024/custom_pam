@@ -40,7 +40,8 @@ def render_table(page_name):
         return
 
     # Check refs state
-    checked_refs = get_checked_refs() if is_rokka else set()
+    username = st.session_state.get("username", "Unknown")
+    checked_refs = get_checked_refs(username) if is_rokka else set()
 
     # Sort and Filter Options
     col_search, col_sort = st.columns([2, 1])
@@ -80,8 +81,8 @@ def render_table(page_name):
 
     # Table Header
     if is_rokka:
-        col_defs = st.columns([1.2, 1.2, 1.2, 1.2, 1.5, 0.8])
-        headers = ["Ref No", "User", "Date", "Process", "Agency", "Action"]
+        col_defs = st.columns([1.2, 1.2, 1.2, 1.2, 1.5, 1.0, 0.8])
+        headers = ["Ref No", "User", "Date", "Process", "Agency", "Status", "Action"]
     else:
         col_defs = st.columns([1.2, 1.2, 1.2, 1.2, 0.8, 0.8])
         headers = ["Ref No", "User", "Date", "Process", "Action", ""]
@@ -98,7 +99,7 @@ def render_table(page_name):
         ref = str(row["reference_no"])
         
         if is_rokka:
-            cols = st.columns([1.2, 1.2, 1.2, 1.2, 1.5, 0.8])
+            cols = st.columns([1.2, 1.2, 1.2, 1.2, 1.5, 1.0, 0.8])
         else:
             cols = st.columns([1.2, 1.2, 1.2, 1.2, 0.8, 0.8])
         
@@ -114,12 +115,13 @@ def render_table(page_name):
         
         if is_rokka:
             cols[4].write(row.get("agency", "-") or "-")
+            cols[5].write(row.get("status_np", "-") or "-")
 
         expanded = st.session_state.get("expanded_row") == ref
         
         if is_rokka:
             # Only the View button on the main row for Rokka to save space
-            if cols[5].button("👁️ View" if not expanded else "Hide", key=f"view_{ref}", type="primary" if not expanded else "secondary", use_container_width=True):
+            if cols[6].button("👁️ View" if not expanded else "Hide", key=f"view_{ref}", type="primary" if not expanded else "secondary", use_container_width=True):
                 st.session_state["expanded_row"] = None if expanded else ref
                 st.rerun()
         else:
@@ -136,9 +138,10 @@ def render_table(page_name):
             with st.container(border=True):
                 # ---------------- ACTION BAR INSIDE EXPANDED VIEW ----------------
                 is_fukuwa = "fukuwa" in str(row.get("process", "")).lower()
+                status_np = row.get("status_np", "")
                 
                 act_cols = st.columns(4)
-                if is_fukuwa:
+                if status_np == "पूर्व पेश":
                     if act_cols[0].button("↪️ Forward", key=f"verify_{ref}", use_container_width=True):
                         do_verify(ref)
                         st.rerun()
@@ -157,7 +160,7 @@ def render_table(page_name):
                         st.rerun()
                 else:
                     if act_cols[3].button("❌ Unmark Verified", key=f"unmark_ver_{ref}", type="secondary", use_container_width=True):
-                        unmark_as_checked(ref)
+                        unmark_as_checked(ref, st.session_state.get("username", "Unknown"))
                         st.rerun()
                 
                 st.divider()
