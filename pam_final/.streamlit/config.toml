@@ -3,10 +3,10 @@ primaryColor = "#1f77b4"
 font = "sans serif"
 base = "dark"
 
-
 [server]
 headless = true
-address = "10.7.8.88"
-port = 8509
 enableCORS = false
 enableXsrfProtection = false
+
+[browser]
+gatherUsageStats = false

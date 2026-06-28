@@ -1,0 +1,2 @@
+# System packages needed by Streamlit Cloud
+# Add one per line if needed (e.g., libgl1-mesa-glx for OpenCV)
